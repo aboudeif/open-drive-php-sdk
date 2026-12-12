@@ -1,9 +1,15 @@
-> **Read-only mirror.** This repository is the subtree split of [`sdks/php`](https://github.com/aboudeif/open-drive/tree/main/sdks/php) from [aboudeif/open-drive](https://github.com/aboudeif/open-drive), published for Packagist. Do not open issues or pull requests here; use the main repository instead. Changes land in the main repository and are mirrored automatically.
+> **READ ONLY mirror.** This repository is a subtree split of
+> [`sdks/php`](https://github.com/aboudeif/khetm/tree/main/sdks/php)
+> from [aboudeif/khetm](https://github.com/aboudeif/khetm),
+> published for Packagist as `aboudeif/khetm`. Do not open issues
+> or pull requests here — use the main repository. Changes pushed here
+> directly will be overwritten by the next sync.
+<!-- khetm-php-sdk:read-only-mirror -->
 
-# Open Drive PHP SDK
+# Khetm PHP SDK
 
-Server-to-server PHP client for [Open Drive](https://github.com/aboudeif/open-drive), the
-self-hosted open-source drive. Upload files from your site or backend
+Server-to-server PHP client for [Khetm](https://github.com/aboudeif/khetm), the
+self-hosted open-source file drive. Upload files from your site or backend
 (resumable, via tus), organise folders, create share links, search, and
 mint short-lived tokens for browser uploads.
 
@@ -15,14 +21,14 @@ mint short-lived tokens for browser uploads.
 
 > **Not on Packagist yet.** Install from this repository (below).
 > Packagist publishing is prepared under the package name
-> `aboudeif/open-drive`, but it has not been published yet, so
-> `composer require aboudeif/open-drive` does not work yet. There is
+> `aboudeif/khetm`, but it has not been published yet, so
+> `composer require aboudeif/khetm` does not work yet. There is
 > deliberately no `version` field in `composer.json` — when it is
 > published, versions will come from git tags.
 
 ## Install
 
-Clone the Open Drive repository somewhere your project can reach, then
+Clone the Khetm repository somewhere your project can reach, then
 point Composer at this folder with a
 [path repository](https://getcomposer.org/doc/05-repositories.md#path):
 
@@ -32,18 +38,18 @@ point Composer at this folder with a
     "repositories": [
         {
             "type": "path",
-            "url": "../open-drive/sdks/php",
+            "url": "../khetm/sdks/php",
             "options": { "symlink": true }
         }
     ],
     "require": {
-        "aboudeif/open-drive": "*@dev"
+        "aboudeif/khetm": "*@dev"
     }
 }
 ```
 
 ```bash
-composer update aboudeif/open-drive
+composer update aboudeif/khetm
 ```
 
 No Composer? Require the three source files directly, or register the
@@ -51,9 +57,9 @@ same tiny autoloader the tests and example use:
 
 ```php
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'OpenDrive\\';
+    $prefix = 'Khetm\\';
     if (str_starts_with($class, $prefix)) {
-        require '/path/to/open-drive/sdks/php/src/'
+        require '/path/to/khetm/sdks/php/src/'
             . substr($class, strlen($prefix)) . '.php';
     }
 });
@@ -65,26 +71,26 @@ spl_autoload_register(static function (string $class): void {
 <?php
 require __DIR__ . '/vendor/autoload.php';
 
-use OpenDrive\OpenDriveClient;
+use Khetm\KhetmClient;
 
-$drive = new OpenDriveClient(
-    getenv('OPEN_DRIVE_URL'),      // e.g. https://drive.example.com
-    getenv('OPEN_DRIVE_API_KEY'),  // server-side only — never in a browser
+$khetm = new KhetmClient(
+    getenv('KHETM_URL'),      // e.g. https://khetm.example.com
+    getenv('KHETM_API_KEY'),  // server-side only — never in a browser
 );
 
-$uploaded = $drive->uploadFile('/path/to/report.pdf');
-$share = $drive->createShareLink(['file_id' => $uploaded['file_id']]);
+$uploaded = $khetm->uploadFile('/path/to/report.pdf');
+$share = $khetm->createShareLink(['file_id' => $uploaded['file_id']]);
 echo $share['url'], PHP_EOL;
 ```
 
-A runnable version is in [`examples/php`](https://github.com/aboudeif/open-drive/tree/main/examples/php).
+A runnable version is in [`examples/php`](https://github.com/aboudeif/khetm/tree/main/examples/php).
 
 ## API
 
 All methods return associative arrays mirroring the server DTOs
 (snake_case keys, exactly as the API sends them), so new server fields
 reach you without an SDK update. Failures throw
-`OpenDrive\OpenDriveException` with `status` (HTTP status, 0 when no
+`Khetm\KhetmException` with `status` (HTTP status, 0 when no
 response was received), `errorCode` (the server's stable error code),
 `requestId` and `details` properties. The API key is never logged,
 never put in a URL and never included in an exception.
@@ -148,10 +154,10 @@ Notes:
 
 Never expose your API key to a browser. Instead, mint a short-lived,
 folder-bound upload token on your server and hand it to the JS SDK
-([`sdk/open-drive-sdk.js`](https://github.com/aboudeif/open-drive/blob/main/sdk/open-drive-sdk.js)):
+([`sdk/khetm-sdk.js`](https://github.com/aboudeif/khetm/blob/main/sdk/khetm-sdk.js)):
 
 ```php
-$token = $drive->createUploadToken($folderId);   // ['token' => 'eyJ…', …]
+$token = $khetm->createUploadToken($folderId);   // ['token' => 'eyJ…', …]
 // Pass $token['token'] to your page; the JS SDK uploads with it.
 ```
 
@@ -162,30 +168,30 @@ type-hint it anywhere:
 
 ```php
 // config/services.php
-'open_drive' => [
-    'url' => env('OPEN_DRIVE_URL'),
-    'api_key' => env('OPEN_DRIVE_API_KEY'),
+'khetm' => [
+    'url' => env('KHETM_URL'),
+    'api_key' => env('KHETM_API_KEY'),
 ],
 ```
 
 ```php
 // app/Providers/AppServiceProvider.php
-use OpenDrive\OpenDriveClient;
+use Khetm\KhetmClient;
 
 public function register(): void
 {
-    $this->app->singleton(OpenDriveClient::class, fn () => new OpenDriveClient(
-        config('services.open_drive.url'),
-        config('services.open_drive.api_key'),
+    $this->app->singleton(KhetmClient::class, fn () => new KhetmClient(
+        config('services.khetm.url'),
+        config('services.khetm.api_key'),
     ));
 }
 ```
 
 ```php
 // anywhere — controller, job, command…
-public function store(Request $request, OpenDriveClient $drive)
+public function store(Request $request, KhetmClient $khetm)
 {
-    $uploaded = $drive->uploadFile($request->file('attachment')->getRealPath());
+    $uploaded = $khetm->uploadFile($request->file('attachment')->getRealPath());
     // …
 }
 ```
@@ -193,7 +199,7 @@ public function store(Request $request, OpenDriveClient $drive)
 ## Testing / custom HTTP stack
 
 The transport is injectable: pass any callable matching the contract
-documented on `OpenDrive\CurlTransport` (request array in, response
+documented on `Khetm\CurlTransport` (request array in, response
 array out). The SDK's own tests use this to run against an in-PHP fake
 server — no network, no PHPUnit:
 
@@ -203,4 +209,4 @@ php tests/run.php
 
 ## License
 
-Apache-2.0, same as Open Drive. See [LICENSE](LICENSE).
+Apache-2.0, same as Khetm. See [LICENSE](LICENSE).

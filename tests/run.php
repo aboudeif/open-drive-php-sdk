@@ -8,19 +8,19 @@ declare(strict_types=1);
  *   php tests/run.php
  *
  * The client is exercised through its injectable transport against
- * FakeOpenDriveServer below, an in-PHP implementation of the API
+ * FakeKhetmServer below, an in-PHP implementation of the API
  * contract (envelope, DTO shapes, tus create/PATCH/HEAD/poll, error
  * bodies) mirroring crates/server/src/routes/{files,shares,tus}.rs.
  * Exits 0 when every check passes, 1 otherwise.
  */
 
-use OpenDrive\OpenDriveClient;
-use OpenDrive\OpenDriveException;
+use Khetm\KhetmClient;
+use Khetm\KhetmException;
 
 // Tiny PSR-4 autoloader so the tests run without `composer install`.
 // (With Composer, vendor/autoload.php does this instead.)
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'OpenDrive\\';
+    $prefix = 'Khetm\\';
     if (str_starts_with($class, $prefix)) {
         $file = __DIR__ . '/../src/' . substr($class, strlen($prefix)) . '.php';
         if (is_file($file)) {
@@ -33,7 +33,7 @@ spl_autoload_register(static function (string $class): void {
 // Fake server
 // ---------------------------------------------------------------------
 
-final class FakeOpenDriveServer
+final class FakeKhetmServer
 {
     /** @var list<array<string, mixed>> Every request received, in order. */
     public array $requests = [];
@@ -166,7 +166,7 @@ final class FakeOpenDriveServer
             $body = json_decode((string) $request['body'], true);
             return self::envelope([
                 'id' => 'share-1', 'token' => 'tok-abc',
-                'url' => 'https://drive.example.com/s/tok-abc',
+                'url' => 'https://khetm.example.com/s/tok-abc',
                 'role' => $body['role'] ?? 'viewer',
                 'label' => $body['label'] ?? null,
                 'has_password' => !empty($body['password']),
@@ -365,7 +365,7 @@ function checkThrows(callable $fn, string $label, ?string $errorCode = null, ?in
     try {
         $fn();
         check(false, $label . ' (no exception thrown)');
-    } catch (OpenDriveException $e) {
+    } catch (KhetmException $e) {
         $ok = ($errorCode === null || $e->errorCode === $errorCode)
             && ($status === null || $e->status === $status);
         check($ok, $label . " (code={$e->errorCode}, status={$e->status})");
@@ -374,7 +374,7 @@ function checkThrows(callable $fn, string $label, ?string $errorCode = null, ?in
 
 function tempFile(string $contents, string $name = 'hello.txt'): string
 {
-    $dir = sys_get_temp_dir() . '/open-drive-php-sdk-tests';
+    $dir = sys_get_temp_dir() . '/khetm-php-sdk-tests';
     if (!is_dir($dir)) {
         mkdir($dir, 0777, true);
     }
@@ -383,11 +383,11 @@ function tempFile(string $contents, string $name = 'hello.txt'): string
     return $path;
 }
 
-function client(FakeOpenDriveServer $server, array $options = []): OpenDriveClient
+function client(FakeKhetmServer $server, array $options = []): KhetmClient
 {
     // Trailing /api/v1 on the base URL must be tolerated.
-    return new OpenDriveClient(
-        'https://drive.example.com/api/v1/',
+    return new KhetmClient(
+        'https://khetm.example.com/api/v1/',
         'test-api-key',
         $server,
         array_merge(['chunkSize' => 4, 'pollIntervalMs' => 1, 'pollTimeoutMs' => 5000], $options),
@@ -399,7 +399,7 @@ function client(FakeOpenDriveServer $server, array $options = []): OpenDriveClie
 // ---------------------------------------------------------------------
 
 echo "identity, storage, browsing\n";
-$server = new FakeOpenDriveServer();
+$server = new FakeKhetmServer();
 $client = client($server);
 
 $me = $client->me();
@@ -451,7 +451,7 @@ $share = $client->createShareLink([
     'expires_at' => 1893456000000, 'download_limit' => 5,
     'label' => 'For the client', 'hide_download' => true,
 ]);
-check($share['url'] === 'https://drive.example.com/s/tok-abc' && $share['has_password'] === true, 'createShareLink() returns token + url');
+check($share['url'] === 'https://khetm.example.com/s/tok-abc' && $share['has_password'] === true, 'createShareLink() returns token + url');
 $shareBody = json_decode((string) $server->find('POST', '/api/v1/shares')[0]['body'], true);
 check(
     $shareBody['file_id'] === 'file-1' && $shareBody['expires_at'] === 1893456000000
@@ -486,7 +486,7 @@ echo "error mapping & client-side validation\n";
 checkThrows(static fn () => $client->getNode('missing'), 'getNode(missing) maps the error envelope', 'not_found', 404);
 try {
     $client->getNode('missing');
-} catch (OpenDriveException $e) {
+} catch (KhetmException $e) {
     check($e->requestId === 'req-err', 'exception carries the server request id');
     check(!str_contains($e->getMessage(), 'test-api-key'), 'exception message never contains the API key');
 }
@@ -504,12 +504,12 @@ checkThrows(
     'invalid_argument',
     0,
 );
-checkThrows(static fn () => new OpenDriveClient('', 'k'), 'empty base URL is rejected', 'invalid_argument', 0);
-checkThrows(static fn () => new OpenDriveClient('https://x.example', ''), 'empty API key is rejected', 'invalid_argument', 0);
+checkThrows(static fn () => new KhetmClient('', 'k'), 'empty base URL is rejected', 'invalid_argument', 0);
+checkThrows(static fn () => new KhetmClient('https://x.example', ''), 'empty API key is rejected', 'invalid_argument', 0);
 checkThrows(static fn () => $client->uploadFile('/no/such/file.bin'), 'uploadFile() of a missing file is rejected', 'invalid_argument', 0);
 
 echo "tus upload: chunks + polling\n";
-$server = new FakeOpenDriveServer();
+$server = new FakeKhetmServer();
 $server->processingPolls = 2; // two `processing` answers, then completed
 $client = client($server);
 $contents = '0123456789ABCDEF'; // 16 bytes, 4-byte chunks → 4 PATCHes
@@ -543,13 +543,13 @@ $followUpsOnBaseUrl = array_reduce(
         $server->find('GET', '/api/v1/uploads/upload-1'),
     ),
     static fn (bool $carry, array $r): bool => $carry
-        && str_starts_with((string) $r['url'], 'https://drive.example.com/'),
+        && str_starts_with((string) $r['url'], 'https://khetm.example.com/'),
     true,
 );
 check($followUpsOnBaseUrl, 'tus follow-ups stay on the configured base URL (foreign Location host not followed)');
 
 echo "tus upload: 409 resume via HEAD\n";
-$server = new FakeOpenDriveServer();
+$server = new FakeKhetmServer();
 $server->conflictOnFirstPatch = true;
 $client = client($server);
 $result = $client->uploadFile($uploadPath);
@@ -558,7 +558,7 @@ check(count($server->find('HEAD', '/api/v1/uploads/upload-1')) === 1, 'a 409 tri
 check($server->uploads['upload-1']['body'] === $contents, 'resumed upload reassembled the exact bytes (no duplicated chunk)');
 
 echo "tus upload: X-File-Id header skips polling\n";
-$server = new FakeOpenDriveServer();
+$server = new FakeKhetmServer();
 $server->fileIdHeaderOnComplete = true;
 $client = client($server);
 $result = $client->uploadFile($uploadPath);
@@ -566,12 +566,12 @@ check($result['file_id'] === 'file-tus-1', 'uploadFile() uses the X-File-Id head
 check(count($server->find('GET', '/api/v1/uploads/upload-1')) === 0, 'no status polling when X-File-Id is present');
 
 echo "tus upload: failure + zero-byte fallback\n";
-$server = new FakeOpenDriveServer();
+$server = new FakeKhetmServer();
 $server->failUpload = true;
 $client = client($server);
 checkThrows(static fn () => $client->uploadFile($uploadPath), 'a failed upload status throws', 'upload_failed');
 
-$server = new FakeOpenDriveServer();
+$server = new FakeKhetmServer();
 $client = client($server);
 $emptyPath = tempFile('', 'empty.txt');
 $result = $client->uploadFile($emptyPath, 'folder-1');

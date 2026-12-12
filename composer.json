@@ -1,15 +1,15 @@
 {
-    "name": "aboudeif/open-drive",
-    "description": "PHP client for Open Drive, the self-hosted open-source drive: resumable tus uploads, folders, shares, search and browser-embed upload tokens. Zero dependencies (ext-curl + ext-json).",
+    "name": "aboudeif/khetm",
+    "description": "PHP client for Khetm, the self-hosted open-source drive: resumable tus uploads, folders, shares, search and browser-embed upload tokens. Zero dependencies (ext-curl + ext-json).",
     "type": "library",
     "license": "Apache-2.0",
-    "homepage": "https://github.com/aboudeif/open-drive",
+    "homepage": "https://github.com/aboudeif/khetm",
     "support": {
-        "issues": "https://github.com/aboudeif/open-drive/issues",
-        "source": "https://github.com/aboudeif/open-drive/tree/main/sdks/php"
+        "issues": "https://github.com/aboudeif/khetm/issues",
+        "source": "https://github.com/aboudeif/khetm/tree/main/sdks/php"
     },
     "keywords": [
-        "open-drive",
+        "khetm",
         "drive",
         "file-upload",
         "tus",
@@ -24,7 +24,7 @@
     },
     "autoload": {
         "psr-4": {
-            "OpenDrive\\": "src/"
+            "Khetm\\": "src/"
         }
     },
     "scripts": {
