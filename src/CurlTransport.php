@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Khetm;
+namespace OpenDrive;
 
 /**
- * Default HTTP transport for {@see KhetmClient}, built on ext-curl.
+ * Default HTTP transport for {@see OpenDriveClient}, built on ext-curl.
  * Zero dependencies beyond ext-curl / ext-json.
  *
  * Transport contract (the same shape a custom transport callable passed
@@ -32,7 +32,7 @@ namespace Khetm;
  *             }
  *
  * A transport signals a network-level failure by throwing
- * {@see KhetmException} (this implementation does); HTTP error
+ * {@see OpenDriveException} (this implementation does); HTTP error
  * statuses are returned, not thrown — the client maps them.
  */
 final class CurlTransport
@@ -45,7 +45,7 @@ final class CurlTransport
     {
         $handle = curl_init((string) $request['url']);
         if ($handle === false) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Could not initialise cURL',
                 0,
                 'transport_error',
@@ -66,7 +66,7 @@ final class CurlTransport
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => (int) ($request['timeout'] ?? KhetmClient::DEFAULT_TIMEOUT_SECS),
+            CURLOPT_TIMEOUT => (int) ($request['timeout'] ?? OpenDriveClient::DEFAULT_TIMEOUT_SECS),
             // Redirects are not followed: the client handles tus
             // `Location` itself, and an API redirect would hide a
             // misconfigured base URL.
@@ -111,7 +111,7 @@ final class CurlTransport
             curl_close($handle);
             // The cURL message contains the URL/host, never credentials:
             // the API key travels in a header, not the URL.
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'HTTP transport failed: ' . $message,
                 0,
                 'transport_error',

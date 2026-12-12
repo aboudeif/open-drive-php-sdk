@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Khetm;
+namespace OpenDrive;
 
 /**
- * Every failure raised by {@see KhetmClient}: an HTTP error response
+ * Every failure raised by {@see OpenDriveClient}: an HTTP error response
  * from the server, a transport (network/cURL) failure, or a client-side
  * validation problem detected before any request was sent.
  *
  * The API key is never included in the message or any property.
  */
-final class KhetmException extends \RuntimeException
+final class OpenDriveException extends \RuntimeException
 {
     /**
      * @param string               $message   Human-readable detail (no secrets).
@@ -31,7 +31,7 @@ final class KhetmException extends \RuntimeException
     public function __construct(
         string $message,
         public readonly int $status = 0,
-        public readonly string $errorCode = 'khetm_error',
+        public readonly string $errorCode = 'open_drive_error',
         public readonly ?string $requestId = null,
         public readonly array $details = [],
         ?\Throwable $previous = null,

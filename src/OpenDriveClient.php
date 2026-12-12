@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Khetm;
+namespace OpenDrive;
 
 /**
- * Server-to-server client for a self-hosted Khetm instance.
+ * Server-to-server client for a self-hosted Open Drive instance.
  *
  * Plain PHP, zero dependencies (ext-curl + ext-json), no framework
  * coupling — drop it into Laravel, Symfony, WordPress or a bare script.
  *
- *   $client = new KhetmClient('https://khetm.example.com', $apiKey);
+ *   $client = new OpenDriveClient('https://drive.example.com', $apiKey);
  *   $result = $client->uploadFile('/path/to/report.pdf');
  *   $share  = $client->createShareLink(['file_id' => $result['file_id']]);
  *   echo $share['url'];
@@ -20,23 +20,20 @@ namespace Khetm;
  * included in an exception message. Never expose it to a browser — for
  * browser embedding, mint a short-lived upload token with
  * {@see self::createUploadToken()} and use the JS SDK
- * (`sdk/khetm-sdk.js` in the Khetm repository).
+ * (`sdk/open-drive-sdk.js` in the Open Drive repository).
  *
  * Return shapes are associative arrays mirroring the server DTOs
  * (snake_case keys exactly as the API sends them), so new server fields
  * reach you without an SDK update. Each method documents its keys.
- * Failures throw {@see KhetmException}.
+ * Failures throw {@see OpenDriveException}.
  */
-final class KhetmClient
+final class OpenDriveClient
 {
     /** API mount point on the server. */
     public const API_PREFIX = '/api/v1';
 
     /** tus protocol version sent on every tus request. */
     public const TUS_VERSION = '1.0.0';
-
-    /** User-Agent sent with every request (identifies the SDK). */
-    public const USER_AGENT = 'khetm-php-sdk';
 
     /** Bytes per tus PATCH chunk (1 MiB, same as the JS SDK). */
     public const DEFAULT_CHUNK_SIZE_BYTES = 1024 * 1024;
@@ -89,10 +86,10 @@ final class KhetmClient
 
     /**
      * @param string        $baseUrl   Server origin, e.g.
-     *                                 `https://khetm.example.com`. A trailing
+     *                                 `https://drive.example.com`. A trailing
      *                                 slash or a trailing `/api/v1` is
      *                                 tolerated and stripped.
-     * @param string        $apiKey    API key created in Khetm settings.
+     * @param string        $apiKey    API key created in Open Drive settings.
      *                                 Scopes needed depend on the methods you
      *                                 call (see the README table).
      * @param callable|null $transport Injectable HTTP transport for tests or
@@ -113,15 +110,15 @@ final class KhetmClient
             $baseUrl = substr($baseUrl, 0, -strlen(self::API_PREFIX));
         }
         if ($baseUrl === '') {
-            throw new KhetmException(
-                'KhetmClient requires a non-empty base URL',
+            throw new OpenDriveException(
+                'OpenDriveClient requires a non-empty base URL',
                 0,
                 'invalid_argument',
             );
         }
         if (trim($apiKey) === '') {
-            throw new KhetmException(
-                'KhetmClient requires a non-empty API key',
+            throw new OpenDriveException(
+                'OpenDriveClient requires a non-empty API key',
                 0,
                 'invalid_argument',
             );
@@ -294,7 +291,7 @@ final class KhetmClient
     public function uploadFile(string $path, ?string $parentId = null, ?callable $progress = null): array
     {
         if (!is_file($path) || !is_readable($path)) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Upload source is not a readable file: ' . $path,
                 0,
                 'invalid_argument',
@@ -302,7 +299,7 @@ final class KhetmClient
         }
         $size = filesize($path);
         if ($size === false) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Could not determine the size of: ' . $path,
                 0,
                 'invalid_argument',
@@ -327,7 +324,7 @@ final class KhetmClient
 
         $handle = fopen($path, 'rb');
         if ($handle === false) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Could not open upload source: ' . $path,
                 0,
                 'invalid_argument',
@@ -340,7 +337,7 @@ final class KhetmClient
             while ($offset < $size) {
                 $length = min($this->chunkSizeBytes, $size - $offset);
                 if (fseek($handle, $offset) !== 0) {
-                    throw new KhetmException(
+                    throw new OpenDriveException(
                         'Could not seek in upload source: ' . $path,
                         0,
                         'invalid_argument',
@@ -348,7 +345,7 @@ final class KhetmClient
                 }
                 $chunk = fread($handle, $length);
                 if ($chunk === false || $chunk === '') {
-                    throw new KhetmException(
+                    throw new OpenDriveException(
                         'Could not read upload source: ' . $path,
                         0,
                         'invalid_argument',
@@ -368,7 +365,7 @@ final class KhetmClient
                     if ($serverOffset <= $offset) {
                         $stalledResumes++;
                         if ($stalledResumes > self::MAX_STALLED_RESUMES) {
-                            throw new KhetmException(
+                            throw new OpenDriveException(
                                 'Upload stalled: the server offset did not advance',
                                 self::HTTP_CONFLICT,
                                 'upload_failed',
@@ -392,7 +389,7 @@ final class KhetmClient
                     ? (int) $response['headers']['upload-offset']
                     : $offset + strlen($chunk);
                 if ($next <= $offset) {
-                    throw new KhetmException(
+                    throw new OpenDriveException(
                         'Upload stalled: the server offset did not advance',
                         $response['status'],
                         'upload_failed',
@@ -404,7 +401,7 @@ final class KhetmClient
                 // The server sends the promoted file id on the final
                 // PATCH (`X-File-Id`); when present, polling is skipped.
                 $knownFileId = $response['headers']['x-file-id']
-                    ?? $response['headers']['x-khetm-file-id']
+                    ?? $response['headers']['x-opendrive-file-id']
                     ?? $knownFileId;
                 if ($progress !== null) {
                     $progress(min($offset, $size), $size);
@@ -437,7 +434,7 @@ final class KhetmClient
     public function uploadSmall(string $path, ?string $parentId = null): array
     {
         if (!is_file($path) || !is_readable($path)) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Upload source is not a readable file: ' . $path,
                 0,
                 'invalid_argument',
@@ -484,7 +481,7 @@ final class KhetmClient
     {
         $bytes = $this->download($id);
         if (file_put_contents($path, $bytes) === false) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Could not write download to: ' . $path,
                 0,
                 'invalid_argument',
@@ -516,7 +513,7 @@ final class KhetmClient
         $hasFile = isset($options['file_id']) && $options['file_id'] !== '';
         $hasFolder = isset($options['folder_id']) && $options['folder_id'] !== '';
         if ($hasFile === $hasFolder) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'createShareLink requires exactly one of file_id / folder_id',
                 0,
                 'invalid_argument',
@@ -524,7 +521,7 @@ final class KhetmClient
         }
         $role = (string) ($options['role'] ?? self::DEFAULT_SHARE_ROLE);
         if (!in_array($role, self::SHARE_ROLES, true)) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Invalid share role: ' . $role . ' (expected one of '
                 . implode(', ', self::SHARE_ROLES) . ')',
                 0,
@@ -542,7 +539,7 @@ final class KhetmClient
     /**
      * Mint a short-lived upload JWT for browser embedding: hand the
      * token (never your API key) to the JS SDK
-     * (`sdk/khetm-sdk.js`) on your page. The token is bound to one
+     * (`sdk/open-drive-sdk.js`) on your page. The token is bound to one
      * folder. Requires the `uploads:create` or `files:write` scope.
      *
      * @param string       $folderId     Folder browser uploads land in.
@@ -591,7 +588,7 @@ final class KhetmClient
         }
         $location = $response['headers']['location'] ?? '';
         if ($location === '') {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Upload creation returned no Location header',
                 $response['status'],
                 'upload_failed',
@@ -608,7 +605,7 @@ final class KhetmClient
         $segments = array_values(array_filter(explode('/', $path), static fn (string $p): bool => $p !== ''));
         $uploadId = rawurldecode((string) end($segments));
         if ($uploadId === '') {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Upload creation returned an unusable Location header',
                 $response['status'],
                 'upload_failed',
@@ -643,7 +640,7 @@ final class KhetmClient
         for (;;) {
             $response = $this->send('GET', '/uploads/' . rawurlencode($uploadId));
             if ($response['status'] === self::HTTP_NOT_FOUND) {
-                throw new KhetmException(
+                throw new OpenDriveException(
                     'Upload session not found (it may have failed or expired)',
                     self::HTTP_NOT_FOUND,
                     'upload_failed',
@@ -656,7 +653,7 @@ final class KhetmClient
                 return (string) $status['file_id'];
             }
             if ($state === 'failed' || $state === 'expired') {
-                throw new KhetmException(
+                throw new OpenDriveException(
                     'Upload ' . $state,
                     $response['status'],
                     'upload_failed',
@@ -664,7 +661,7 @@ final class KhetmClient
                 );
             }
             if (microtime(true) >= $deadline) {
-                throw new KhetmException(
+                throw new OpenDriveException(
                     'Upload processing timed out after ' . $this->pollTimeoutMs . ' ms',
                     0,
                     'upload_timeout',
@@ -713,7 +710,6 @@ final class KhetmClient
         $headers = array_merge([
             'X-API-Key' => $this->apiKey,
             'Accept' => 'application/json',
-            'User-Agent' => self::USER_AGENT,
         ], $headers);
 
         $response = ($this->transport)([
@@ -751,7 +747,7 @@ final class KhetmClient
         if ($body !== null) {
             $encoded = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             if ($encoded === false) {
-                throw new KhetmException(
+                throw new OpenDriveException(
                     'Could not JSON-encode the request body',
                     0,
                     'invalid_argument',
@@ -815,7 +811,7 @@ final class KhetmClient
     {
         $decoded = json_decode($response['body'], true);
         if (!is_array($decoded)) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Server returned a non-JSON response (HTTP ' . $response['status'] . ')',
                 $response['status'],
                 'invalid_response',
@@ -832,7 +828,7 @@ final class KhetmClient
      *
      * @param array{status: int, headers: array<string, string>, body: string} $response
      */
-    private static function errorFromResponse(array $response): KhetmException
+    private static function errorFromResponse(array $response): OpenDriveException
     {
         $status = $response['status'];
         $requestId = $response['headers']['x-request-id'] ?? null;
@@ -849,9 +845,9 @@ final class KhetmClient
                 $requestId = $error['request_id'];
             }
             $details = is_array($error['details'] ?? null) ? $error['details'] : [];
-            return new KhetmException($message, $status, $code, $requestId, $details);
+            return new OpenDriveException($message, $status, $code, $requestId, $details);
         }
-        return new KhetmException(
+        return new OpenDriveException(
             'Request failed with HTTP ' . $status,
             $status,
             'http_' . $status,
@@ -906,7 +902,7 @@ final class KhetmClient
         }
         $value = $options[$key];
         if (!is_int($value) || $value <= 0) {
-            throw new KhetmException(
+            throw new OpenDriveException(
                 'Option ' . $key . ' must be a positive integer',
                 0,
                 'invalid_argument',
