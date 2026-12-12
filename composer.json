@@ -1,0 +1,33 @@
+{
+    "name": "aboudeif/open-drive",
+    "description": "PHP client for Open Drive, the self-hosted open-source drive: resumable tus uploads, folders, shares, search and browser-embed upload tokens. Zero dependencies (ext-curl + ext-json).",
+    "type": "library",
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/aboudeif/open-drive",
+    "support": {
+        "issues": "https://github.com/aboudeif/open-drive/issues",
+        "source": "https://github.com/aboudeif/open-drive/tree/main/sdks/php"
+    },
+    "keywords": [
+        "open-drive",
+        "drive",
+        "file-upload",
+        "tus",
+        "resumable-upload",
+        "storage",
+        "sdk"
+    ],
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "OpenDrive\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "php tests/run.php"
+    }
+}
